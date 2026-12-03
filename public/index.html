@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Práctica 4 - WebSockets en Tiempo Real</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 720px; margin: 30px auto; padding: 0 15px; background: #f4f6f9; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        .row { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+        input, select, button { padding: 8px 12px; border: 1px solid #ccc; border-radius: 5px; font-size: 14px; }
+        button { background: #0d6efd; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #0b5ed7; }
+        #estado { font-weight: bold; padding: 6px 10px; border-radius: 4px; display: inline-block; }
+        .online { background: #d1e7dd; color: #0f5132; }
+        .offline { background: #f8d7da; color: #842029; }
+        #mensajes { height: 280px; overflow-y: auto; border: 1px solid #ddd; padding: 12px; background: #fafafa; border-radius: 5px; }
+        .msg { margin-bottom: 8px; padding: 6px 10px; border-radius: 5px; background: #e9ecef; }
+        .sys { font-style: italic; color: #555; background: transparent; padding: 2px 0; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>Canal Bidireccional WebSockets (Socket.io)</h2>
+        <div>Estado: <span id="estado" class="offline">Desconectado</span></div>
+    </div>
+
+    <div class="card">
+        <h4>1. Configurar Perfil y Sala (Room)</h4>
+        <div class="row">
+            <input type="text" id="usuario" placeholder="Tu nombre (ej. Dennis)" value="Dennis">
+            <select id="rol">
+                <option value="Desarrollador">Rol: Desarrollador</option>
+                <option value="Administrador">Rol: Administrador</option>
+                <option value="Soporte">Rol: Soporte</option>
+            </select>
+            <select id="sala">
+                <option value="sala-general">Sala: General</option>
+                <option value="sala-admins">Sala: Administradores</option>
+                <option value="sala-soporte">Sala: Soporte Técnico</option>
+            </select>
+            <button onclick="unirseSala()">Unirse a Sala</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h4>2. Mensajes en Tiempo Real</h4>
+        <div id="mensajes"></div>
+        <div class="row" style="margin-top: 10px;">
+            <input type="text" id="texto" placeholder="Escribe un mensaje..." style="flex: 1;" onkeypress="if(event.key==='Enter') enviarMensaje()">
+            <button onclick="enviarMensaje()">Enviar</button>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const estadoEl = document.getElementById('estado');
+        const mensajesEl = document.getElementById('mensajes');
+
+        function agregarLog(html, esSistema = false) {
+            const div = document.createElement('div');
+            div.className = esSistema ? 'msg sys' : 'msg';
+            div.innerHTML = html;
+            mensajesEl.appendChild(div);
+            mensajesEl.scrollTop = mensajesEl.scrollHeight;
+        }
+
+        // Eventos de ciclo de vida de conexión
+        socket.on('connect', () => {
+            estadoEl.textContent = `Conectado (ID: ${socket.id})`;
+            estadoEl.className = 'online';
+        });
+
+        socket.on('disconnect', () => {
+            estadoEl.textContent = 'Desconectado del servidor';
+            estadoEl.className = 'offline';
+            agregarLog('⚠️ Se perdió la conexión con el servidor.', true);
+        });
+
+        // Eventos de notificaciones y mensajes
+        socket.on('sistema', (info) => {
+            agregarLog(info, true);
+        });
+
+        socket.on('nuevo_mensaje', (data) => {
+            agregarLog(`<strong>[${data.hora}] ${data.usuario} (${data.rol}):</strong> ${data.texto}`);
+        });
+
+        function unirseSala() {
+            const usuario = document.getElementById('usuario').value.trim() || 'Anónimo';
+            const rol = document.getElementById('rol').value;
+            const sala = document.getElementById('sala').value;
+            socket.emit('unirse_sala', { usuario, rol, sala });
+        }
+
+        function enviarMensaje() {
+            const input = document.getElementById('texto');
+            const texto = input.value.trim();
+            if (!texto) return;
+            socket.emit('mensaje_sala', texto);
+            input.value = '';
+        }
+    </script>
+</body>
+</html>
